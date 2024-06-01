@@ -217,48 +217,27 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
 
     public boolean decreaseQuantity(int productId, int quantity) {
-        SQLiteDatabase db = this.getWritableDatabase();
-        String selectQuery = "SELECT * FROM " + TABLE_ORDERS + " WHERE " + COLUMN_ORDER_PRODUCT_ID + " = ?";
-        Cursor cursor = db.rawQuery(selectQuery, new String[]{String.valueOf(productId)});
-        if(cursor.moveToFirst()){
-            int quantityIndex = cursor.getColumnIndexOrThrow(COLUMN_ORDER_QUANTITY);
-            int total = cursor.getInt(quantityIndex) - quantity;
-            if(total <= 0){
-                return removeProduct(productId);
-            }
-            ContentValues values = new ContentValues();
-            values.put(COLUMN_ORDER_QUANTITY, total);
-            values.put(COLUMN_ORDER_TOTAL_PRICE, total * getProduct(productId).getPrice());
-            int result = db.update(TABLE_ORDERS, values, COLUMN_ORDER_PRODUCT_ID + " = ?", new String[]{String.valueOf(productId)});
-            cursor.close();
-            db.close();
-            return result > 0;
+        Product product = getProduct(productId);
+        float productPrice = product.getPrice();
+        if(quantity == 0){
+            return removeProduct(productId);
         }
-        return false;
-    }
-
-//    public boolean increaseQuantity(int productId, int quantity) {
-//        SQLiteDatabase db = this.getWritableDatabase();
-//        String selectQuery = "SELECT * FROM " + TABLE_ORDERS + " WHERE " + COLUMN_ORDER_PRODUCT_ID + " = ?";
-//        Cursor cursor = db.rawQuery(selectQuery, new String[]{String.valueOf(productId)});
-//        if(cursor.moveToFirst()){
-//            int quantityIndex = cursor.getColumnIndexOrThrow(COLUMN_ORDER_QUANTITY);
-//            int total = cursor.getInt(quantityIndex) + quantity;
-//            ContentValues values = new ContentValues();
-//            values.put(COLUMN_ORDER_QUANTITY, total);
-//            values.put(COLUMN_ORDER_TOTAL_PRICE, total * getProduct(productId).getPrice());
-//            int result = db.update(TABLE_ORDERS, values, COLUMN_ORDER_PRODUCT_ID + " = ?", new String[]{String.valueOf(productId)});
-//            cursor.close();
-//            db.close();
-//            return result > 0;
-//        }
-//        return false;
-//    }
-    public boolean increaseQuantity(int productId, int quantity) {
         SQLiteDatabase db = this.getWritableDatabase();
         ContentValues values = new ContentValues();
         values.put(COLUMN_ORDER_QUANTITY, quantity);
-        values.put(COLUMN_ORDER_TOTAL_PRICE, quantity * getProduct(productId).getPrice());
+        values.put(COLUMN_ORDER_TOTAL_PRICE, quantity * productPrice);
+        int result = db.update(TABLE_ORDERS, values, COLUMN_ORDER_PRODUCT_ID + " = ?", new String[]{String.valueOf(productId)});
+        db.close();
+        return result > 0;
+    }
+
+    public boolean increaseQuantity(int productId, int quantity) {
+        Product product = getProduct(productId);
+        float productPrice = product.getPrice();
+        SQLiteDatabase db = this.getWritableDatabase();
+        ContentValues values = new ContentValues();
+        values.put(COLUMN_ORDER_QUANTITY, quantity);
+        values.put(COLUMN_ORDER_TOTAL_PRICE, quantity * productPrice);
         int result = db.update(TABLE_ORDERS, values, COLUMN_ORDER_PRODUCT_ID + " = ?", new String[]{String.valueOf(productId)});
         db.close();
         return result > 0;

@@ -51,7 +51,7 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.CartViewHolder
 
         holder.btnDecrease.setOnClickListener(v -> {
             if (productOrder.getQuantity() > 1) {
-                ((CartActivity)context).decreaseQuantity(productOrder.getId());
+                ((CartActivity)context).decreaseQuantity(productOrder.getId(), productOrder.getQuantity() - 1);
             }
         });
 
@@ -80,10 +80,5 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.CartViewHolder
             btnIncrease = itemView.findViewById(R.id.btnPlus);
             btnDecrease = itemView.findViewById(R.id.btnMinus);
         }
-    }
-
-    public void updateList(List<ProductOrder> newList) {
-        this.mList = newList;
-        notifyDataSetChanged();
     }
 }

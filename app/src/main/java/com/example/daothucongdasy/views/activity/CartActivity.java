@@ -30,17 +30,17 @@ public class CartActivity extends AppCompatActivity {
     }
 
     public void increaseQuantity(int productId, int quantity) {
-        databaseHelper.openDatabase();
         if(databaseHelper.increaseQuantity(productId, quantity)){
             CartAdapter cartAdapter = new CartAdapter(this, databaseHelper.getProductsByOrder());
             lvCart.setAdapter(cartAdapter);
         }
     }
 
-    public void decreaseQuantity(int productId) {
-        databaseHelper.decreaseQuantity(productId, 1);
-        CartAdapter cartAdapter = new CartAdapter(this, databaseHelper.getProductsByOrder());
-        lvCart.setAdapter(cartAdapter);
+    public void decreaseQuantity(int productId, int quantity) {
+        if(databaseHelper.decreaseQuantity(productId, quantity)){
+            CartAdapter cartAdapter = new CartAdapter(this, databaseHelper.getProductsByOrder());
+            lvCart.setAdapter(cartAdapter);
+        }
     }
 
     public void removeProduct(int productId) {
