@@ -14,15 +14,21 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.daothucongdasy.R;
 import com.example.daothucongdasy.model.Cart;
 import com.example.daothucongdasy.model.Product;
+import com.example.daothucongdasy.views.activity.MainActivity;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.Locale;
 
 public class HomeAdapter extends RecyclerView.Adapter<HomeAdapter.HomeViewHolder>{
     private ArrayList<Product> products;
     public Cart cart = new Cart();
+    Context context;
 
-    public HomeAdapter(ArrayList<Product> products) {
+    public HomeAdapter(Context context, ArrayList<Product> products) {
         this.products = products;
+        this.context = context;
     }
 
     @NonNull
@@ -38,7 +44,13 @@ public class HomeAdapter extends RecyclerView.Adapter<HomeAdapter.HomeViewHolder
         holder.tvName.setText(product.getName());
         holder.tvPrice.setText(product.getPrice().toString());
         holder.image.setImageURI(product.getImage());
-        holder.btnAddToCart.setOnClickListener(v -> addButtonClick(v, product));
+//        holder.btnAddToCart.setOnClickListener(v -> ((MainActivity)context).addOrder(product.getId(), 1, null, product.getPrice()));
+        holder.btnAddToCart.setOnClickListener(v -> {
+            if (context instanceof MainActivity) {
+                String currentDate = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date());
+                ((MainActivity) context).addOrder(product.getId(), 1, currentDate, product.getPrice());
+            }
+        });
     }
 
     private void addButtonClick(View view, Product p) {

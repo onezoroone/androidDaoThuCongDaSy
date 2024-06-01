@@ -8,19 +8,44 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.daothucongdasy.Database.DatabaseHelper;
 import com.example.daothucongdasy.R;
+import com.example.daothucongdasy.adapter.CartAdapter;
 
 public class CartActivity extends AppCompatActivity {
-    ListView lvCart;
+    RecyclerView lvCart;
     DatabaseHelper databaseHelper;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_cart);
         lvCart = findViewById(R.id.lvCart);
+        lvCart.setLayoutManager(new LinearLayoutManager(this, RecyclerView.VERTICAL, false));
         databaseHelper = new DatabaseHelper(this);
+        CartAdapter cartAdapter = new CartAdapter(this, databaseHelper.getProductsByOrder());
+        lvCart.setAdapter(cartAdapter);
+    }
+
+    public void increaseQuantity(int productId, int quantity) {
+        databaseHelper.openDatabase();
+        if(databaseHelper.increaseQuantity(productId, quantity)){
+            CartAdapter cartAdapter = new CartAdapter(this, databaseHelper.getProductsByOrder());
+            lvCart.setAdapter(cartAdapter);
+        }
+    }
+
+    public void decreaseQuantity(int productId) {
+        databaseHelper.decreaseQuantity(productId, 1);
+        CartAdapter cartAdapter = new CartAdapter(this, databaseHelper.getProductsByOrder());
+        lvCart.setAdapter(cartAdapter);
+    }
+
+    public void removeProduct(int productId) {
+        databaseHelper.removeProduct(productId);
+        CartAdapter cartAdapter = new CartAdapter(this, databaseHelper.getProductsByOrder());
+        lvCart.setAdapter(cartAdapter);
     }
 }

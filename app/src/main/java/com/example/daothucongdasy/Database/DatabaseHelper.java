@@ -7,7 +7,9 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.net.Uri;
 
+import com.example.daothucongdasy.model.Cart;
 import com.example.daothucongdasy.model.Product;
+import com.example.daothucongdasy.model.ProductOrder;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -15,31 +17,30 @@ import java.util.Date;
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "test.db";
     // Bảng users
-    public static final String TABLE_USERS = "users";
-    public static final String COLUMN_USER_ID = "id";
-    public static final String COLUMN_USER_NAME = "username";
-    public static final String COLUMN_USER_EMAIL = "email";
-    public static final String COLUMN_USER_PASSWORD = "password";
+    private static final String TABLE_USERS = "users";
+    private static final String COLUMN_USER_ID = "id";
+    private static final String COLUMN_USER_NAME = "username";
+    private static final String COLUMN_USER_EMAIL = "email";
+    private static final String COLUMN_USER_PASSWORD = "password";
 
     // Bảng products
-    public static final String TABLE_PRODUCTS = "products";
-    public static final String COLUMN_PRODUCT_ID = "id";
-    public static final String COLUMN_PRODUCT_NAME = "name";
-    public static final String COLUMN_PRODUCT_PRICE = "price";
-    public static final String COLUMN_PRODUCT_IMAGE = "image";
-    public static final String COLUMN_PRODUCT_DESCRIPTION = "description";
+    private static final String TABLE_PRODUCTS = "products";
+    private static final String COLUMN_PRODUCT_ID = "id";
+    private static final String COLUMN_PRODUCT_NAME = "name";
+    private static final String COLUMN_PRODUCT_PRICE = "price";
+    private static final String COLUMN_PRODUCT_IMAGE = "image";
+    private static final String COLUMN_PRODUCT_DESCRIPTION = "description";
 
     // Bảng orders
-    public static final String TABLE_ORDERS = "orders";
-    public static final String COLUMN_ORDER_ID = "id";
-    public static final String COLUMN_ORDER_USER_ID = "user_id";
-    public static final String COLUMN_ORDER_PRODUCT_ID = "product_id";
-    public static final String COLUMN_ORDER_QUANTITY = "quantity";
-    public static final String COLUMN_ORDER_DATE = "date";
-    public static final String COLUMN_ORDER_TOTAL_PRICE = "total_price";
+    private static final String TABLE_ORDERS = "orders";
+    private static final String COLUMN_ORDER_ID = "id";
+    private static final String COLUMN_ORDER_PRODUCT_ID = "product_id";
+    private static final String COLUMN_ORDER_QUANTITY = "quantity";
+    private static final String COLUMN_ORDER_DATE = "date";
+    private static final String COLUMN_ORDER_TOTAL_PRICE = "total_price";
 
     public DatabaseHelper(Context context) {
-        super(context, DATABASE_NAME, null, 1);
+        super(context, DATABASE_NAME, null, 5);
     }
 
     @Override
@@ -59,11 +60,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_ORDERS + " ("
                 + COLUMN_ORDER_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, "
-                + COLUMN_ORDER_USER_ID + " INTEGER, "
                 + COLUMN_ORDER_PRODUCT_ID + " INTEGER, "
                 + COLUMN_ORDER_QUANTITY + " INTEGER, "
                 + COLUMN_ORDER_DATE + " TEXT, "
-                + COLUMN_ORDER_TOTAL_PRICE + " REAL)");
+                + COLUMN_ORDER_TOTAL_PRICE + " REAL, "
+                + "FOREIGN KEY (" + COLUMN_ORDER_PRODUCT_ID + ") REFERENCES " + TABLE_PRODUCTS + "(" + COLUMN_PRODUCT_ID + "))");
 
         for (int i = 1; i < 7; i++) {
             db.execSQL("INSERT INTO " + TABLE_PRODUCTS + " ("
@@ -181,45 +182,122 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return product;
     }
 
-    public boolean addOrder(int userId, int productId, Date date, float totalPrice) {
+    public boolean addOrder(int productId, int quantity, String date, float totalPrice) {
         SQLiteDatabase db = this.getWritableDatabase();
-        ContentValues values = new ContentValues();
-        values.put(COLUMN_ORDER_USER_ID, userId);
-        values.put(COLUMN_ORDER_PRODUCT_ID, productId);
-        values.put(COLUMN_ORDER_DATE, date.toString());
-        values.put(COLUMN_ORDER_TOTAL_PRICE, totalPrice);
+        String selectQuery = "SELECT * FROM " + TABLE_ORDERS + " WHERE " + COLUMN_ORDER_PRODUCT_ID + " = ?";
+        Cursor cursor = db.rawQuery(selectQuery, new String[]{String.valueOf(productId)});
 
-        long result = db.insert(TABLE_ORDERS, null, values);
-        db.close();
+        int total = quantity;
+        if (cursor.moveToFirst()) {
+            int quantityIndex = cursor.getColumnIndexOrThrow(COLUMN_ORDER_QUANTITY);
+            int existingQuantity = cursor.getInt(quantityIndex);
+            total += existingQuantity;
 
-        return result != -1;
+            ContentValues values = new ContentValues();
+            values.put(COLUMN_ORDER_QUANTITY, total);
+            values.put(COLUMN_ORDER_DATE, date);
+            values.put(COLUMN_ORDER_TOTAL_PRICE, totalPrice);
+
+            int result = db.update(TABLE_ORDERS, values, COLUMN_ORDER_PRODUCT_ID + " = ?", new String[]{String.valueOf(productId)});
+            cursor.close();
+            db.close();
+            return result > 0;
+        } else {
+            cursor.close();
+            ContentValues values = new ContentValues();
+            values.put(COLUMN_ORDER_PRODUCT_ID, productId);
+            values.put(COLUMN_ORDER_QUANTITY, quantity);
+            values.put(COLUMN_ORDER_DATE, date);
+            values.put(COLUMN_ORDER_TOTAL_PRICE, totalPrice);
+            long result = db.insert(TABLE_ORDERS, null, values);
+            db.close();
+            return result != -1;
+        }
     }
 
-    public ArrayList<Product> getProductsByOrder(int userId) {
-        ArrayList<Product> products = new ArrayList<>();
-        String selectQuery = "SELECT * FROM " + TABLE_ORDERS + " WHERE " + COLUMN_ORDER_USER_ID + " = " + userId;
+
+    public boolean decreaseQuantity(int productId, int quantity) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        String selectQuery = "SELECT * FROM " + TABLE_ORDERS + " WHERE " + COLUMN_ORDER_PRODUCT_ID + " = ?";
+        Cursor cursor = db.rawQuery(selectQuery, new String[]{String.valueOf(productId)});
+        if(cursor.moveToFirst()){
+            int quantityIndex = cursor.getColumnIndexOrThrow(COLUMN_ORDER_QUANTITY);
+            int total = cursor.getInt(quantityIndex) - quantity;
+            if(total <= 0){
+                return removeProduct(productId);
+            }
+            ContentValues values = new ContentValues();
+            values.put(COLUMN_ORDER_QUANTITY, total);
+            values.put(COLUMN_ORDER_TOTAL_PRICE, total * getProduct(productId).getPrice());
+            int result = db.update(TABLE_ORDERS, values, COLUMN_ORDER_PRODUCT_ID + " = ?", new String[]{String.valueOf(productId)});
+            cursor.close();
+            db.close();
+            return result > 0;
+        }
+        return false;
+    }
+
+//    public boolean increaseQuantity(int productId, int quantity) {
+//        SQLiteDatabase db = this.getWritableDatabase();
+//        String selectQuery = "SELECT * FROM " + TABLE_ORDERS + " WHERE " + COLUMN_ORDER_PRODUCT_ID + " = ?";
+//        Cursor cursor = db.rawQuery(selectQuery, new String[]{String.valueOf(productId)});
+//        if(cursor.moveToFirst()){
+//            int quantityIndex = cursor.getColumnIndexOrThrow(COLUMN_ORDER_QUANTITY);
+//            int total = cursor.getInt(quantityIndex) + quantity;
+//            ContentValues values = new ContentValues();
+//            values.put(COLUMN_ORDER_QUANTITY, total);
+//            values.put(COLUMN_ORDER_TOTAL_PRICE, total * getProduct(productId).getPrice());
+//            int result = db.update(TABLE_ORDERS, values, COLUMN_ORDER_PRODUCT_ID + " = ?", new String[]{String.valueOf(productId)});
+//            cursor.close();
+//            db.close();
+//            return result > 0;
+//        }
+//        return false;
+//    }
+    public boolean increaseQuantity(int productId, int quantity) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        ContentValues values = new ContentValues();
+        values.put(COLUMN_ORDER_QUANTITY, quantity);
+        values.put(COLUMN_ORDER_TOTAL_PRICE, quantity * getProduct(productId).getPrice());
+        int result = db.update(TABLE_ORDERS, values, COLUMN_ORDER_PRODUCT_ID + " = ?", new String[]{String.valueOf(productId)});
+        db.close();
+        return result > 0;
+    }
+
+    public ArrayList<ProductOrder> getProductsByOrder() {
+        ArrayList<ProductOrder> productOrders = new ArrayList<>();
+        String selectQuery = "SELECT " + TABLE_PRODUCTS + ".*, " + TABLE_ORDERS + "." + COLUMN_ORDER_QUANTITY + ", " + TABLE_ORDERS + "." + COLUMN_ORDER_TOTAL_PRICE +
+                " FROM " + TABLE_PRODUCTS +
+                " INNER JOIN " + TABLE_ORDERS +
+                " ON " + TABLE_PRODUCTS + "." + COLUMN_PRODUCT_ID + " = " + TABLE_ORDERS + "." + COLUMN_ORDER_PRODUCT_ID;
         SQLiteDatabase db = this.getReadableDatabase();
         Cursor cursor = db.rawQuery(selectQuery, null);
 
-        int productIdIndex = cursor.getColumnIndex(COLUMN_ORDER_PRODUCT_ID);
-
         if (cursor.moveToFirst()) {
             do {
-                int productId = cursor.getInt(productIdIndex);
-                Product product = getProduct(productId);
-                products.add(product);
+                int id = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_PRODUCT_ID));
+                String name = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_PRODUCT_NAME));
+                float price = cursor.getFloat(cursor.getColumnIndexOrThrow(COLUMN_PRODUCT_PRICE));
+                String imageUriString = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_PRODUCT_IMAGE));
+                Uri imageUri = Uri.parse(imageUriString);
+                String description = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_PRODUCT_DESCRIPTION));
+                int quantity = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ORDER_QUANTITY));
+                float totalPrice = cursor.getFloat(cursor.getColumnIndexOrThrow(COLUMN_ORDER_TOTAL_PRICE));
+
+                ProductOrder productOrder = new ProductOrder(id, name, price, imageUri, description, quantity, totalPrice);
+                productOrders.add(productOrder);
             } while (cursor.moveToNext());
         }
         cursor.close();
         db.close();
-        return products;
+        return productOrders;
     }
 
-    public boolean removeOrder(int userId, int productId) {
+    public boolean removeProduct(int productId) {
         SQLiteDatabase db = this.getWritableDatabase();
-        String whereClause = COLUMN_ORDER_USER_ID + " = ? AND " + COLUMN_ORDER_PRODUCT_ID + " = ?";
-        String[] whereArgs = { String.valueOf(userId), String.valueOf(productId) };
-        int result = db.delete(TABLE_ORDERS, whereClause, whereArgs);
+        String selection = COLUMN_ORDER_PRODUCT_ID + " = ?";
+        String[] selectionArgs = { String.valueOf(productId) };
+        int result = db.delete(TABLE_ORDERS, selection, selectionArgs);
         db.close();
         return result > 0;
     }
